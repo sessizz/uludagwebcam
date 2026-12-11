@@ -191,12 +191,17 @@ async function handleApiProxy(reqUrl, res) {
   }
 }
 
-async function serveFile(filePath, contentType, res) {
+async function serveFile(
+  filePath,
+  contentType,
+  res,
+  cacheControl = 'no-cache, no-store, must-revalidate',
+) {
   try {
     const content = await fs.readFile(filePath);
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Cache-Control': 'no-cache',
+      'Cache-Control': cacheControl,
     });
     res.end(content);
   } catch (error) {
@@ -210,7 +215,12 @@ async function serveFile(filePath, contentType, res) {
 
 async function handleStatic(reqPath, res) {
   if (reqPath === '/vendor/hls.min.js') {
-    await serveFile(HLS_MIN_PATH, 'text/javascript; charset=utf-8', res);
+    await serveFile(
+      HLS_MIN_PATH,
+      'text/javascript; charset=utf-8',
+      res,
+      'public, max-age=86400',
+    );
     return;
   }
 
