@@ -3,6 +3,8 @@ import { computeGridDimensions } from './grid.js';
 const REFRESH_INTERVAL_MS = 300_000;
 const RETRY_DELAYS_MS = [3000, 6000, 12000, 24000, 30000];
 const MEDIA_RECOVER_COOLDOWN_MS = 5000;
+const OVERLAY_AUTOHIDE_MS = 2000;
+const SINGLE_CLICK_DELAY_MS = 220;
 
 const gridEl = document.getElementById('camera-grid');
 const gridBadgeEl = document.getElementById('grid-badge');
@@ -58,14 +60,74 @@ function isTileFullscreen(tileEl) {
   );
 }
 
+function clearOverlayTimers(record) {
+  if (record.overlayHideTimer) {
+    clearTimeout(record.overlayHideTimer);
+    record.overlayHideTimer = null;
+  }
+  if (record.singleClickTimer) {
+    clearTimeout(record.singleClickTimer);
+    record.singleClickTimer = null;
+  }
+}
+
+function scheduleOverlayAutoHide(record) {
+  if (record.overlayHideTimer) {
+    clearTimeout(record.overlayHideTimer);
+    record.overlayHideTimer = null;
+  }
+  if (!isTileFullscreen(record.tileEl) || record.overlayManuallyHidden || record.destroyed) {
+    return;
+  }
+  record.overlayHideTimer = setTimeout(() => {
+    record.overlayHideTimer = null;
+    if (!record.destroyed && isTileFullscreen(record.tileEl) && !record.overlayManuallyHidden) {
+      record.tileEl.classList.add('is-overlay-hidden');
+    }
+  }, OVERLAY_AUTOHIDE_MS);
+}
+
+function showFullscreenOverlay(record) {
+  record.overlayManuallyHidden = false;
+  record.tileEl.classList.remove('is-overlay-hidden');
+  scheduleOverlayAutoHide(record);
+}
+
+function hideFullscreenOverlayManually(record) {
+  if (record.overlayHideTimer) {
+    clearTimeout(record.overlayHideTimer);
+    record.overlayHideTimer = null;
+  }
+  record.overlayManuallyHidden = true;
+  record.tileEl.classList.add('is-overlay-hidden');
+}
+
+function resetFullscreenOverlay(record) {
+  clearOverlayTimers(record);
+  record.overlayManuallyHidden = false;
+  record.lastMouseX = null;
+  record.lastMouseY = null;
+  record.tileEl.classList.remove('is-overlay-hidden');
+}
+
 function syncFullscreenClasses() {
   const nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement || null;
   for (const record of tiles.values()) {
     const active = nativeFsEl === record.tileEl || record.tileEl.classList.contains('is-expanded');
+    const wasFullscreen = record.isFullscreen;
+    record.isFullscreen = active;
     record.tileEl.classList.toggle('is-fullscreen', active);
     record.fsBtn.textContent = active ? '⤢' : '⛶';
     record.fsBtn.title = active ? 'Tam ekrandan çık' : 'Tam ekran yap';
     record.fsBtn.setAttribute('aria-label', record.fsBtn.title);
+
+    if (!wasFullscreen && active) {
+      record.lastMouseX = null;
+      record.lastMouseY = null;
+      showFullscreenOverlay(record);
+    } else if (wasFullscreen && !active) {
+      resetFullscreenOverlay(record);
+    }
   }
 }
 
@@ -319,6 +381,12 @@ function createTileRecord(camera) {
     muted: true,
     destroyed: false,
     lastMediaRecoverAt: 0,
+    isFullscreen: false,
+    overlayManuallyHidden: false,
+    overlayHideTimer: null,
+    singleClickTimer: null,
+    lastMouseX: null,
+    lastMouseY: null,
   };
 
   updateMuteButton(record);
@@ -357,6 +425,9 @@ function createTileRecord(camera) {
     record.muted = !record.muted;
     videoEl.muted = record.muted;
     updateMuteButton(record);
+    if (isTileFullscreen(tileEl)) {
+      showFullscreenOverlay(record);
+    }
   });
 
   fsBtn.addEventListener('dblclick', stopProp);
@@ -373,7 +444,46 @@ function createTileRecord(camera) {
     }
   });
 
+  tileEl.addEventListener('mousemove', (e) => {
+    if (!isTileFullscreen(tileEl)) return;
+    if (e.clientX === record.lastMouseX && e.clientY === record.lastMouseY) return;
+    record.lastMouseX = e.clientX;
+    record.lastMouseY = e.clientY;
+    if (record.overlayManuallyHidden) return;
+    showFullscreenOverlay(record);
+  });
+
+  tileEl.addEventListener('click', (e) => {
+    if (!isTileFullscreen(tileEl)) return;
+    if (e.target instanceof Element && e.target.closest('button')) return;
+    if (e.detail >= 2) {
+      if (record.singleClickTimer) {
+        clearTimeout(record.singleClickTimer);
+        record.singleClickTimer = null;
+      }
+      return;
+    }
+
+    if (record.singleClickTimer) {
+      clearTimeout(record.singleClickTimer);
+    }
+
+    record.singleClickTimer = setTimeout(() => {
+      record.singleClickTimer = null;
+      if (!isTileFullscreen(tileEl) || record.destroyed) return;
+      if (tileEl.classList.contains('is-overlay-hidden')) {
+        showFullscreenOverlay(record);
+      } else {
+        hideFullscreenOverlayManually(record);
+      }
+    }, SINGLE_CLICK_DELAY_MS);
+  });
+
   tileEl.addEventListener('dblclick', () => {
+    if (record.singleClickTimer) {
+      clearTimeout(record.singleClickTimer);
+      record.singleClickTimer = null;
+    }
     toggleTileFullscreen(tileEl);
   });
 
@@ -382,6 +492,7 @@ function createTileRecord(camera) {
 
 function destroyTileRecord(record) {
   record.destroyed = true;
+  clearOverlayTimers(record);
   if (isTileFullscreen(record.tileEl)) {
     toggleTileFullscreen(record.tileEl);
   }
