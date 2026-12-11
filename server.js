@@ -271,11 +271,16 @@ const isMainModule =
 
 if (isMainModule) {
   const port = Number(process.env.PORT) || 3000;
-  const host = process.env.HOST || '127.0.0.1';
+  const host = process.env.HOST !== undefined ? process.env.HOST.trim() : '127.0.0.1';
   const server = createAppServer();
-  server.listen(port, host, () => {
-    console.log(`Uludag webcam wall listening at http://${host}:${port}`);
-  });
+  const onListen = () => {
+    console.log(`Uludag webcam wall listening at http://${host || '0.0.0.0'}:${port}`);
+  };
+  if (host) {
+    server.listen(port, host, onListen);
+  } else {
+    server.listen(port, onListen);
+  }
 
   const shutdown = () => {
     server.close(() => process.exit(0));
