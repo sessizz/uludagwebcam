@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Uludağ Canlı Kameralar</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1 class="brand-title">Uludağ Canlı Kameralar</h1>
+        <span id="grid-badge" class="grid-badge">Yükleniyor…</span>
+        <span class="topbar-hint">Tam ekran için kameraya çift tıklayın</span>
+      </div>
+      <div class="topbar-right">
+        <span id="updated-at" class="updated-at"></span>
+        <button id="refresh-btn" class="refresh-btn" type="button" title="Aktif kameraları yenile">
+          Yenile
+        </button>
+        <a
+          class="source-link"
+          href="https://www.uludaginfo.com/tr/webcam"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          uludaginfo.com ↗
+        </a>
+      </div>
+    </header>
+
+    <main id="stage" class="stage">
+      <div id="camera-grid" class="camera-grid" aria-live="polite"></div>
+      <div id="status-panel" class="status-panel" hidden>
+        <div class="status-card">
+          <p id="status-message" class="status-message">Kameralar yükleniyor…</p>
+          <button id="retry-btn" class="retry-btn" type="button" hidden>Tekrar Dene</button>
+        </div>
+      </div>
+    </main>
+
+    <script src="/vendor/hls.min.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

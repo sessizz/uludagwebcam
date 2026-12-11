@@ -1,0 +1,14 @@
+{
+  "name": "uludag-webcam-wall",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Live multi-view Uludag webcam wall scraped from uludaginfo.com",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "hls.js": "^1.5.18"
+  }
+}
